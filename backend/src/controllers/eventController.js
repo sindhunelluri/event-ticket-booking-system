@@ -146,4 +146,117 @@ const getUpcomingEvents = async (req, res) => {
   }
 };
 
-module.exports = { createEvent, getUpcomingEvents };
+
+const searchEvents = async (req, res) => {
+  try {
+    const {
+      name,
+      venue,
+      category,
+      minPrice,
+      maxPrice,
+      startDate,
+      endDate
+    } = req.query;
+
+    // Validate ticket price filters
+    if (
+      (minPrice !== undefined &&
+        (!Number.isFinite(Number(minPrice)) || Number(minPrice) < 0)) ||
+      (maxPrice !== undefined &&
+        (!Number.isFinite(Number(maxPrice)) || Number(maxPrice) < 0))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ticket price filters must be valid non-negative numbers'
+      });
+    }
+
+    // Validate date filters
+    if (
+      (startDate && Number.isNaN(new Date(startDate).getTime())) ||
+      (endDate && Number.isNaN(new Date(endDate).getTime()))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid date filter'
+      });
+    }
+
+    // Validate date range
+    if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Start date cannot be after end date'
+      });
+    }
+
+    // Validate price range
+    if (
+      minPrice !== undefined &&
+      maxPrice !== undefined &&
+      Number(minPrice) > Number(maxPrice)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Minimum price cannot exceed maximum price'
+      });
+    }
+
+    let filter = {
+      date: { $gt: new Date() }
+    };
+
+    if (name) {
+      filter.name = { $regex: name, $options: 'i' };
+    }
+
+    if (venue) {
+      filter.venue = { $regex: venue, $options: 'i' };
+    }
+
+    if (category) {
+      filter.category = category;
+    }
+
+    // Filter events by date range
+    if (startDate) {
+      filter.date.$gte = new Date(startDate);
+    }
+
+    if (endDate) {
+      filter.date.$lte = new Date(endDate);
+    }
+
+    // Filter events by ticket price
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      filter.ticketPrice = {};
+
+      if (minPrice !== undefined) {
+        filter.ticketPrice.$gte = Number(minPrice);
+      }
+
+      if (maxPrice !== undefined) {
+        filter.ticketPrice.$lte = Number(maxPrice);
+      }
+    }
+
+    const events = await Event.find(filter)
+      .select('eventCode name venue category date ticketPrice seatsAvailable')
+      .sort({ date: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: events.length,
+      events
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to search events'
+    });
+  }
+};
+
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents };

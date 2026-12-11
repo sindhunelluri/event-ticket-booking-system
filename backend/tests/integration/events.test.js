@@ -180,3 +180,139 @@ describe('GET /api/events', () => {
     expect(response.body.events).toEqual([]);
   });
 });
+
+
+describe('GET /api/events/search', () => {
+  const searchEvents = [
+    {
+      ...eventData,
+      eventCode: 'TEST-ADMIN-SEARCH-1',
+      name: 'JavaScript Developer Conference',
+      venue: 'Hyderabad Tech Park',
+      category: 'Technology',
+      date: new Date(Date.now() + 86400000).toISOString(),
+      ticketPrice: 500
+    },
+    {
+      ...eventData,
+      eventCode: 'TEST-ADMIN-SEARCH-2',
+      name: 'Music Night',
+      venue: 'Vijayawada Auditorium',
+      category: 'Music',
+      date: new Date(Date.now() + 172800000).toISOString(),
+      ticketPrice: 1000
+    },
+    {
+      ...eventData,
+      eventCode: 'TEST-ADMIN-SEARCH-3',
+      name: 'React Workshop',
+      venue: 'Hyderabad Convention Centre',
+      category: 'Technology',
+      date: new Date(Date.now() + 259200000).toISOString(),
+      ticketPrice: 300
+    }
+  ];
+
+  beforeEach(async () => {
+    await Promise.all(
+      searchEvents.map((event) =>
+        request(app)
+          .post('/api/events')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send(event)
+      )
+    );
+  });
+
+  it('should search events by name', async () => {
+    const response = await request(app)
+      .get('/api/events/search')
+      .query({ name: 'JavaScript' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+    expect(response.body.events[0].name).toBe(
+      'JavaScript Developer Conference'
+    );
+  });
+
+  it('should search events by venue', async () => {
+    const response = await request(app)
+      .get('/api/events/search')
+      .query({ venue: 'Hyderabad' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(2);
+  });
+
+  it('should filter events by category', async () => {
+    const response = await request(app)
+      .get('/api/events/search')
+      .query({ category: 'Technology' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(2);
+  });
+
+  it('should filter events by minimum and maximum ticket price', async () => {
+    const response = await request(app)
+      .get('/api/events/search')
+      .query({
+        minPrice: 400,
+        maxPrice: 800
+      });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toHaveLength(1);
+    expect(response.body.events[0].ticketPrice).toBe(500);
+  });
+
+  it('should return an empty list when no events match', async () => {
+    const response = await request(app)
+      .get('/api/events/search')
+      .query({ name: 'Nonexistent Event' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.events).toEqual([]);
+  });
+
+  it('should filter events by start and end date', async () => {
+  const startDate = new Date(Date.now() + 12 * 60 * 60 * 1000);
+  const endDate = new Date(Date.now() + 2.5 * 86400000);
+
+  const response = await request(app)
+    .get(
+      `/api/events/search?startDate=${startDate.toISOString()}&endDate=${endDate.toISOString()}`
+    );
+
+  expect(response.status).toBe(200);
+  expect(response.body.events.length).toBe(2);
+});
+
+it('should filter events from a specified start date', async () => {
+  const startDate = new Date(Date.now() + 1.5 * 86400000);
+
+  const response = await request(app)
+    .get(`/api/events/search?startDate=${startDate.toISOString()}`);
+
+  expect(response.status).toBe(200);
+  expect(response.body.events.length).toBe(2);
+});
+
+it('should reject an invalid minimum ticket price', async () => {
+  const response = await request(app)
+    .get('/api/events/search?minPrice=abc');
+
+  expect(response.status).toBe(400);
+  expect(response.body.success).toBe(false);
+});
+
+it('should reject an invalid start date', async () => {
+  const response = await request(app)
+    .get('/api/events/search?startDate=invalid-date');
+
+  expect(response.status).toBe(400);
+  expect(response.body.success).toBe(false);
+});
+
+});
