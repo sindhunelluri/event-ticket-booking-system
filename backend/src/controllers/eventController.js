@@ -422,4 +422,41 @@ const deleteEvent = async (req, res) => {
   }
 };
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
+
+const addSeats = async (req, res) => {
+  try {
+    const { seats } = req.body;
+
+    if (!Number.isInteger(seats) || seats <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Seats must be a positive whole number'
+      });
+    }
+
+    const event = await Event.findById(req.params.id);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: 'Event not found'
+      });
+    }
+
+    event.seatsAvailable += seats;
+    await event.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Seats added successfully',
+      event
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to add seats'
+    });
+  }
+};
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats };
