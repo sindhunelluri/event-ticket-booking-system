@@ -1,4 +1,6 @@
 const Booking = require('../models/Booking');
+const Event = require('../models/Event');
+const mongoose = require('mongoose');
 
 const getMyBookings = async (req, res) => {
   try {
@@ -20,6 +22,116 @@ const getMyBookings = async (req, res) => {
   }
 };
 
+const createBookingError = (statusCode, message) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+};
+
+const cancelBooking = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    let cancelledBooking;
+
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(req.params.id).session(session);
+
+      if (!booking) {
+        throw createBookingError(404, 'Booking not found');
+      }
+
+      if (booking.user.toString() !== req.user.userId) {
+        throw createBookingError(
+          403,
+          'You are not allowed to cancel this booking'
+        );
+      }
+
+      if (booking.status !== 'CONFIRMED') {
+        throw createBookingError(
+          400,
+          'Booking has already been cancelled'
+        );
+      }
+
+      const event = await Event.findById(booking.event).session(session);
+
+      if (!event) {
+        throw createBookingError(404, 'Event not found');
+      }
+
+      if (event.date <= new Date()) {
+        throw createBookingError(
+          400,
+          'Cannot cancel booking after the event has started'
+        );
+      }
+
+      const updatedBooking = await Booking.findOneAndUpdate(
+        {
+          _id: booking._id,
+          user: req.user.userId,
+          status: 'CONFIRMED'
+        },
+        {
+          $set: { status: 'CANCELLED' }
+        },
+        {
+          session,
+          returnDocument: 'after'
+        }
+      );
+
+      if (!updatedBooking) {
+        throw createBookingError(
+          400,
+          'Booking has already been cancelled'
+        );
+      }
+
+      const updatedEvent = await Event.findOneAndUpdate(
+        {
+          _id: booking.event,
+          date: { $gt: new Date() }
+        },
+        {
+          $inc: { seatsAvailable: booking.tickets }
+        },
+        {
+          session,
+          returnDocument: 'after'
+        }
+      );
+
+      if (!updatedEvent) {
+        throw createBookingError(
+          400,
+          'Cannot restore seats because the event has started or is unavailable'
+        );
+      }
+
+      cancelledBooking = updatedBooking;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Booking cancelled successfully',
+      booking: cancelledBooking
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : 'Unable to cancel booking'
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
 module.exports = {
-  getMyBookings
+  getMyBookings,
+  cancelBooking
 };
