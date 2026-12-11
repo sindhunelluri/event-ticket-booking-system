@@ -1,5 +1,5 @@
 const express = require('express');
-const { createEvent, getUpcomingEvents, searchEvents, updateEvent,deleteEvent,addSeats } = require('../controllers/eventController');
+const { createEvent, getUpcomingEvents, searchEvents, updateEvent,deleteEvent,addSeats,bookTickets } = require('../controllers/eventController');
 const authMiddleware = require('../middleware/authMiddleware');
 const adminMiddleware = require('../middleware/adminMiddleware');
 
@@ -22,5 +22,8 @@ router.get('/search', searchEvents);
 
 // Admin-only route to add seats to an event
 router.post('/:id/add-seats', authMiddleware, adminMiddleware, addSeats);
+
+// Route to book tickets for an event
+router.post('/:id/book', authMiddleware, bookTickets);
 
 module.exports = router;

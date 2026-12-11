@@ -1,5 +1,5 @@
-
 const Event = require('../models/Event');
+const Booking = require('../models/Booking');
 
 // Admin creates a new event
 const createEvent = async (req, res) => {
@@ -459,4 +459,84 @@ const addSeats = async (req, res) => {
   }
 };
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats };
+
+const bookTickets = async (req, res) => {
+  try {
+    const { tickets } = req.body;
+
+    if (!Number.isInteger(tickets) || tickets < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ticket count must be a positive whole number'
+      });
+    }
+
+    const event = await Event.findById(req.params.id);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: 'Event not found'
+      });
+    }
+
+    if (event.date <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot book tickets for an event that has started'
+      });
+    }
+
+    // Reduce seats only if enough are still available.
+    const updatedEvent = await Event.findOneAndUpdate(
+      {
+        _id: event._id,
+        date: { $gt: new Date() },
+        seatsAvailable: { $gte: tickets }
+      },
+      {
+        $inc: { seatsAvailable: -tickets }
+      },
+      { returnDocument: 'after' }
+    );
+
+    if (!updatedEvent) {
+      return res.status(400).json({
+        success: false,
+        message: 'Not enough seats available'
+      });
+    }
+
+    try {
+      const booking = await Booking.create({
+        user: req.user.userId,
+        event: event._id,
+        tickets,
+        ticketPrice: event.ticketPrice,
+        totalAmount: event.ticketPrice * tickets
+      });
+
+      return res.status(201).json({
+        success: true,
+        message: 'Tickets booked successfully',
+        booking
+      });
+    } catch (error) {
+      // Restore seats if saving the booking fails.
+      await Event.updateOne(
+        { _id: event._id },
+        { $inc: { seatsAvailable: tickets } }
+      );
+
+      throw error;
+    }
+  } catch (error) {
+    console.error('Booking error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Booking failed'
+    });
+  }
+};
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats,bookTickets };
