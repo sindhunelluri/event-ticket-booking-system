@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const request = require('supertest');
@@ -6,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const app = require('../../src/app');
 const User = require('../../src/models/User');
+const Event = require('../../src/models/Event');
 
 jest.setTimeout(15000);
 
@@ -314,5 +314,117 @@ it('should reject an invalid start date', async () => {
   expect(response.status).toBe(400);
   expect(response.body.success).toBe(false);
 });
+
+});
+
+describe('PUT /api/events/:id', () => {
+  it('should allow an admin to update an event', async () => {
+    const createdEvent = await Event.create(eventData);
+
+    const updatedDetails = {
+      name: 'Updated Tech Conference',
+      venue: 'Hyderabad International Convention Centre'
+    };
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(updatedDetails);
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.event.name).toBe(updatedDetails.name);
+    expect(response.body.event.venue).toBe(updatedDetails.venue);
+  });
+
+
+  it('should reject normal users from updating events', async () => {
+    const createdEvent = await Event.create(eventData);
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ name: 'Unauthorized Update' });
+
+    expect(response.status).toBe(403);
+    expect(response.body.success).toBe(false);
+  });
+
+  it('should reject requests without authentication', async () => {
+    const createdEvent = await Event.create(eventData);
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id}`)
+      .send({ name: 'Unauthenticated Update' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.success).toBe(false);
+  });
+
+  it('should return 404 when the event does not exist', async () => {
+    const nonExistingId = new mongoose.Types.ObjectId();
+
+    const response = await request(app)
+      .put(`/api/events/${nonExistingId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Updated Event' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.success).toBe(false);
+  });
+
+});
+
+
+describe('DELETE /api/events/:id', () => {
+  it('should allow an admin to delete an event', async () => {
+    const createdEvent = await Event.create(eventData);
+
+    const response = await request(app)
+      .delete(`/api/events/${createdEvent._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+
+    const deletedEvent = await Event.findById(createdEvent._id);
+
+    expect(deletedEvent).toBeNull();
+  });
+
+  it('should reject normal users from deleting events', async () => {
+    const createdEvent = await Event.create(eventData);
+
+    const response = await request(app)
+      .delete(`/api/events/${createdEvent._id}`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.success).toBe(false);
+
+    const existingEvent = await Event.findById(createdEvent._id);
+    expect(existingEvent).not.toBeNull();
+  });
+
+  it('should reject requests without authentication', async () => {
+    const createdEvent = await Event.create(eventData);
+
+    const response = await request(app)
+      .delete(`/api/events/${createdEvent._id}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.success).toBe(false);
+  });
+
+  it('should return 404 when the event does not exist', async () => {
+    const nonExistingId = new mongoose.Types.ObjectId();
+
+    const response = await request(app)
+      .delete(`/api/events/${nonExistingId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.success).toBe(false);
+  });
 
 });

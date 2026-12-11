@@ -1,5 +1,5 @@
 const express = require('express');
-const { createEvent, getUpcomingEvents, searchEvents } = require('../controllers/eventController');
+const { createEvent, getUpcomingEvents, searchEvents, updateEvent,deleteEvent } = require('../controllers/eventController');
 const authMiddleware = require('../middleware/authMiddleware');
 const adminMiddleware = require('../middleware/adminMiddleware');
 
@@ -10,6 +10,12 @@ router.post('/', authMiddleware, adminMiddleware, createEvent);
 
 // Get upcoming events
 router.get('/', getUpcomingEvents);
+
+// Update an existing event
+router.put('/:id', authMiddleware, adminMiddleware, updateEvent);
+
+// Admin-only route to delete an event
+router.delete('/:id', authMiddleware, adminMiddleware, deleteEvent);
 
 // Search events
 router.get('/search', searchEvents);

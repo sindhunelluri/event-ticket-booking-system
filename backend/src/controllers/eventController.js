@@ -122,7 +122,6 @@ const createEvent = async (req, res) => {
   }
 };
 
-module.exports = { createEvent };
 
 
 const getUpcomingEvents = async (req, res) => {
@@ -259,4 +258,168 @@ const searchEvents = async (req, res) => {
 };
 
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents };
+// Admin updates an existing event
+const updateEvent = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: 'Event not found'
+      });
+    }
+
+    const {
+      eventCode,
+      name,
+      venue,
+      category,
+      date,
+      ticketPrice,
+      seatsAvailable
+    } = req.body;
+
+    // Validate event code
+    if (eventCode !== undefined) {
+      if (typeof eventCode !== 'string' || !eventCode.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Event code cannot be empty'
+        });
+      }
+
+      const normalizedEventCode = eventCode.trim().toUpperCase();
+
+      const existingEvent = await Event.findOne({
+        eventCode: normalizedEventCode,
+        _id: { $ne: event._id }
+      });
+
+      if (existingEvent) {
+        return res.status(409).json({
+          success: false,
+          message: 'Event code already exists'
+        });
+      }
+
+      event.eventCode = normalizedEventCode;
+    }
+
+    // Validate text fields
+    for (const [fieldName, fieldValue] of Object.entries({
+      name,
+      venue,
+      category
+    })) {
+      if (fieldValue !== undefined) {
+        if (typeof fieldValue !== 'string' || !fieldValue.trim()) {
+          return res.status(400).json({
+            success: false,
+            message: `${fieldName} cannot be empty`
+          });
+        }
+
+        event[fieldName] = fieldValue.trim();
+      }
+    }
+
+    // Validate event date
+    if (date !== undefined) {
+      const updatedDate = new Date(date);
+
+      if (Number.isNaN(updatedDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid event date'
+        });
+      }
+
+      if (updatedDate <= new Date()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Event date must be in the future'
+        });
+      }
+
+      event.date = updatedDate;
+    }
+
+    // Validate ticket price
+    if (ticketPrice !== undefined) {
+      if (
+        typeof ticketPrice !== 'number' ||
+        !Number.isFinite(ticketPrice) ||
+        ticketPrice < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ticket price must be a valid non-negative number'
+        });
+      }
+
+      event.ticketPrice = ticketPrice;
+    }
+
+    // Validate available seats
+    if (seatsAvailable !== undefined) {
+      if (!Number.isInteger(seatsAvailable) || seatsAvailable < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Available seats must be a non-negative whole number'
+        });
+      }
+
+      event.seatsAvailable = seatsAvailable;
+    }
+
+    await event.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Event updated successfully',
+      event
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event details'
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update event'
+    });
+  }
+};
+
+
+// Admin deletes an existing event
+const deleteEvent = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: 'Event not found'
+      });
+    }
+
+    await Event.findByIdAndDelete(req.params.id);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Event deleted successfully'
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to delete event'
+    });
+  }
+};
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
