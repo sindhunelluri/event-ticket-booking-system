@@ -129,3 +129,54 @@ describe('POST /api/events', () => {
     expect(response.statusCode).toBe(409);
   });
 });
+
+
+describe('GET /api/events', () => {
+  it('should return only upcoming events', async () => {
+    const upcomingEvent = {
+      ...eventData,
+      eventCode: 'TEST-ADMIN-UPCOMING',
+      name: 'Upcoming Technology Summit',
+      date: new Date(Date.now() + 86400000).toISOString()
+    };
+
+    const pastEvent = {
+      ...eventData,
+      eventCode: 'TEST-ADMIN-PAST',
+      name: 'Past Technology Summit',
+      date: new Date(Date.now() - 86400000).toISOString()
+    };
+
+    await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(upcomingEvent);
+
+    await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(pastEvent);
+
+    const response = await request(app)
+      .get('/api/events');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.success).toBe(true);
+
+    const eventCodes = response.body.events.map(
+      (event) => event.eventCode
+    );
+
+    expect(eventCodes).toContain('TEST-ADMIN-UPCOMING');
+    expect(eventCodes).not.toContain('TEST-ADMIN-PAST');
+  });
+
+  it('should return an empty list when no upcoming events exist', async () => {
+    const response = await request(app)
+      .get('/api/events');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.events).toEqual([]);
+  });
+});

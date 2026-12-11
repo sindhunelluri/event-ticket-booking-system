@@ -123,3 +123,27 @@ const createEvent = async (req, res) => {
 };
 
 module.exports = { createEvent };
+
+
+const getUpcomingEvents = async (req, res) => {
+  try {
+    const events = await Event.find({
+      date: { $gt: new Date() }
+    })
+      .select('eventCode name venue category date ticketPrice seatsAvailable')
+      .sort({ date: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: events.length,
+      events
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve upcoming events'
+    });
+  }
+};
+
+module.exports = { createEvent, getUpcomingEvents };
