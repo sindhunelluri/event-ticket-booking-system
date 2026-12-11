@@ -5,11 +5,15 @@ const authRoutes = require('./routes/authRoutes');
 const authMiddleware = require('./middleware/authMiddleware');
 const adminMiddleware = require('./middleware/adminMiddleware');
 const eventRoutes = require('./routes/eventRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
 
 app.use(express.json());
 
 // Authentication routes
 app.use('/api/auth', authRoutes);
+
+// Booking routes
+app.use('/api/bookings', bookingRoutes);
 
 // Event routes
 app.use('/api/events', eventRoutes);
