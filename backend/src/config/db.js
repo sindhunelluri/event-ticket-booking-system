@@ -1,14 +1,42 @@
+
 const mongoose = require('mongoose');
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGODB_URI);
+let cached = global.mongoose;
 
-    console.log('MongoDB connected successfully');
-  } catch (error) {
-    console.error('MongoDB connection failed:', error.message);
-    process.exit(1);
+if (!cached) {
+  cached = global.mongoose = {
+    connection: null,
+    promise: null
+  };
+}
+
+const connectDB = async () => {
+  if (cached.connection && mongoose.connection.readyState === 1) {
+    return cached.connection;
   }
+
+  if (!process.env.MONGODB_URI) {
+    throw new Error('MONGODB_URI is not configured');
+  }
+
+  if (!cached.promise) {
+    cached.promise = mongoose
+      .connect(process.env.MONGODB_URI, {
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 5000
+      })
+      .then(() => {
+        console.log('MongoDB connected successfully');
+        return mongoose.connection;
+      })
+      .catch((error) => {
+        cached.promise = null;
+        throw error;
+      });
+  }
+
+  cached.connection = await cached.promise;
+  return cached.connection;
 };
 
 module.exports = connectDB;
