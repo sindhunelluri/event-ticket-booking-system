@@ -417,6 +417,15 @@ describe('POST /api/bookings/:id/cancel', () => {
   expect(updatedBooking.status).toBe('CANCELLED');
 });
 
+  it('should reject an invalid booking ID', async () => {
+    const response = await request(app)
+      .post('/api/bookings/invalid-id/cancel')
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+  });
+
   it('should return 404 when the booking does not exist', async () => {
     const response = await request(app)
       .post(`/api/bookings/${new mongoose.Types.ObjectId()}/cancel`)

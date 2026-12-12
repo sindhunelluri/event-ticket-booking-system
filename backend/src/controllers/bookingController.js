@@ -29,6 +29,12 @@ const createBookingError = (statusCode, message) => {
 };
 
 const cancelBooking = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid booking ID'
+    });
+  }
   const session = await mongoose.startSession();
 
   try {
