@@ -5845,3 +5845,24 @@ input[type='datetime-local'] {
     display: none;
   }
 }
+
+/* Hide the browser's built-in password reveal / clear icons.
+   We provide our own eye button, so two icons would show. */
+.auth-password-wrap input::-ms-reveal,
+.auth-password-wrap input::-ms-clear {
+  display: none;
+}
+
+.auth-password-wrap input::-webkit-credentials-auto-fill-button,
+.auth-password-wrap input::-webkit-contacts-auto-fill-button {
+  visibility: hidden;
+  display: none !important;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
