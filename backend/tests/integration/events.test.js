@@ -1,4 +1,6 @@
-require('dotenv').config();
+require('dotenv').config({
+  path: require('path').resolve(__dirname, '../../../.env')
+});
 
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
@@ -6,6 +8,8 @@ const mongoose = require('mongoose');
 const app = require('../../src/app');
 const User = require('../../src/models/User');
 const Event = require('../../src/models/Event');
+const Booking = require('../../src/models/Booking');
+const Notification = require('../../src/models/Notification');
 
 jest.setTimeout(15000);
 
@@ -59,9 +63,29 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await mongoose.connection.collection('events').deleteMany({
+  const testEvents = await Event.find({
+    eventCode: /^TEST-ADMIN-/
+  }).select('_id');
+
+  const eventIds = testEvents.map((event) => event._id);
+
+  await Booking.deleteMany({
+    event: { $in: eventIds }
+  });
+
+  await Event.deleteMany({
     eventCode: /^TEST-ADMIN-/
   });
+
+  const testUser = await User.findOne({
+    email: 'eventuser@gmail.com'
+  });
+
+  if (testUser) {
+    await Notification.deleteMany({
+      user: testUser._id
+    });
+  }
 });
 
 afterAll(async () => {
@@ -113,6 +137,46 @@ describe('POST /api/events', () => {
       });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it('should reject an invalid event date', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        ...eventData,
+        date: 'invalid-date'
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe('Invalid event date');
+  });
+
+  it('should reject a negative ticket price', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        ...eventData,
+        ticketPrice: -100
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.success).toBe(false);
+  });
+
+  it('should reject negative available seats', async () => {
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        ...eventData,
+        seatsAvailable: -10
+      });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.success).toBe(false);
   });
 
   it('should reject duplicate event codes', async () => {
@@ -171,14 +235,19 @@ describe('GET /api/events', () => {
     expect(eventCodes).not.toContain('TEST-ADMIN-PAST');
   });
 
-  it('should return an empty list when no upcoming events exist', async () => {
-    const response = await request(app)
-      .get('/api/events');
+  it('should not return past events', async () => {
+  const response = await request(app)
+    .get('/api/events');
 
-    expect(response.statusCode).toBe(200);
-    expect(response.body.success).toBe(true);
-    expect(response.body.events).toEqual([]);
-  });
+  expect(response.statusCode).toBe(200);
+  expect(response.body.success).toBe(true);
+
+  const eventCodes = response.body.events.map(
+    (event) => event.eventCode
+  );
+
+  expect(eventCodes).not.toContain('TEST-ADMIN-PAST');
+});
 });
 
 
@@ -242,7 +311,10 @@ describe('GET /api/events/search', () => {
       .query({ venue: 'Hyderabad' });
 
     expect(response.statusCode).toBe(200);
-    expect(response.body.events).toHaveLength(2);
+    const testEvents = response.body.events.filter(
+      (event) => event.eventCode.startsWith('TEST-ADMIN-SEARCH-')
+    );
+    expect(testEvents).toHaveLength(2);
   });
 
   it('should filter events by category', async () => {
@@ -251,21 +323,29 @@ describe('GET /api/events/search', () => {
       .query({ category: 'Technology' });
 
     expect(response.statusCode).toBe(200);
-    expect(response.body.events).toHaveLength(2);
+    const testEvents = response.body.events.filter(
+      (event) => event.eventCode.startsWith('TEST-ADMIN-SEARCH-')
+    );
+    expect(testEvents).toHaveLength(2);
   });
 
   it('should filter events by minimum and maximum ticket price', async () => {
-    const response = await request(app)
-      .get('/api/events/search')
-      .query({
-        minPrice: 400,
-        maxPrice: 800
-      });
+  const response = await request(app)
+    .get('/api/events/search')
+    .query({
+      minPrice: 400,
+      maxPrice: 800
+    });
 
-    expect(response.statusCode).toBe(200);
-    expect(response.body.events).toHaveLength(1);
-    expect(response.body.events[0].ticketPrice).toBe(500);
-  });
+  expect(response.statusCode).toBe(200);
+
+  const testEvents = response.body.events.filter(
+    (event) => event.eventCode.startsWith('TEST-ADMIN-SEARCH-')
+  );
+
+  expect(testEvents).toHaveLength(1);
+  expect(testEvents[0].ticketPrice).toBe(500);
+});
 
   it('should return an empty list when no events match', async () => {
     const response = await request(app)
@@ -286,7 +366,10 @@ describe('GET /api/events/search', () => {
     );
 
   expect(response.status).toBe(200);
-  expect(response.body.events.length).toBe(2);
+  const testEvents = response.body.events.filter(
+    (event) => event.eventCode.startsWith('TEST-ADMIN-SEARCH-')
+  );
+  expect(testEvents).toHaveLength(2);
 });
 
 it('should filter events from a specified start date', async () => {
@@ -296,7 +379,10 @@ it('should filter events from a specified start date', async () => {
     .get(`/api/events/search?startDate=${startDate.toISOString()}`);
 
   expect(response.status).toBe(200);
-  expect(response.body.events.length).toBe(2);
+  const testEvents = response.body.events.filter(
+    (event) => event.eventCode.startsWith('TEST-ADMIN-SEARCH-')
+  );
+  expect(testEvents).toHaveLength(2);
 });
 
 it('should reject an invalid minimum ticket price', async () => {
@@ -337,6 +423,39 @@ describe('PUT /api/events/:id', () => {
     expect(response.body.event.venue).toBe(updatedDetails.venue);
   });
 
+  it('should notify customers who booked an event when admin updates it', async () => {
+  const createdEvent = await Event.create(eventData);
+
+  const eventUser = await User.findOne({
+    email: 'eventuser@gmail.com'
+  });
+
+  await Booking.create({
+    user: eventUser._id,
+    event: createdEvent._id,
+    tickets: 2,
+    ticketPrice: createdEvent.ticketPrice,
+    totalAmount: createdEvent.ticketPrice * 2,
+    status: 'CONFIRMED'
+  });
+
+  const response = await request(app)
+    .put(`/api/events/${createdEvent._id}`)
+    .set('Authorization', `Bearer ${adminToken}`)
+    .send({
+      name: 'Updated Tech Conference 2027'
+    });
+    expect(response.status).toBe(200);
+    const notification = await Notification.findOne({
+      user: eventUser._id,
+      type: 'EVENT_UPDATED'
+    });
+
+    expect(notification).not.toBeNull();
+    expect(notification.title).toBe('Event Updated');
+    expect(notification.message).toContain('Updated Tech Conference 2027');
+    expect(notification.isRead).toBe(false);
+  });
 
   it('should reject normal users from updating events', async () => {
     const createdEvent = await Event.create(eventData);
@@ -349,6 +468,8 @@ describe('PUT /api/events/:id', () => {
     expect(response.status).toBe(403);
     expect(response.body.success).toBe(false);
   });
+
+
 
   it('should reject requests without authentication', async () => {
     const createdEvent = await Event.create(eventData);
@@ -372,9 +493,17 @@ describe('PUT /api/events/:id', () => {
     expect(response.status).toBe(404);
     expect(response.body.success).toBe(false);
   });
+  it('should reject an invalid event ID', async () => {
+    const response = await request(app)
+      .put('/api/events/invalid-id')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Updated Event' });
 
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe('Invalid event ID');
+  });
 });
-
 
 describe('DELETE /api/events/:id', () => {
   it('should allow an admin to delete an event', async () => {

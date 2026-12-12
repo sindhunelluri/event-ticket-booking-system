@@ -1,4 +1,5 @@
 const express = require('express');
+const cors = require('cors');
 const app = express();
 
 const authRoutes = require('./routes/authRoutes');
@@ -6,11 +7,16 @@ const authMiddleware = require('./middleware/authMiddleware');
 
 const eventRoutes = require('./routes/eventRoutes');
 const bookingRoutes = require('./routes/bookingRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
+app.use(cors());
 app.use(express.json());
 
 // Authentication routes
 app.use('/api/auth', authRoutes);
+
+// Notification routes
+app.use('/api/notifications', notificationRoutes);
 
 // Booking routes
 app.use('/api/bookings', bookingRoutes);

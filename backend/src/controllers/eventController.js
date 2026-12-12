@@ -1,5 +1,7 @@
+const mongoose = require('mongoose');
 const Event = require('../models/Event');
 const Booking = require('../models/Booking');
+const Notification = require('../models/Notification');
 
 // Admin creates a new event
 const createEvent = async (req, res) => {
@@ -259,8 +261,16 @@ const searchEvents = async (req, res) => {
 
 
 // Admin updates an existing event
+
 const updateEvent = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event ID'
+      });
+    }
+
     const event = await Event.findById(req.params.id);
 
     if (!event) {
@@ -373,7 +383,30 @@ const updateEvent = async (req, res) => {
       event.seatsAvailable = seatsAvailable;
     }
 
+    // Save updated event details
     await event.save();
+
+    // Find customers who have confirmed bookings for this event.
+    const customerIds = await Booking.distinct('user', {
+      event: event._id,
+      status: 'CONFIRMED'
+    });
+
+    // Send one notification to each booked customer.
+    if (customerIds.length > 0) {
+      try {
+        const notifications = customerIds.map((customerId) => ({
+          user: customerId,
+          title: 'Event Updated',
+          message: `The event "${event.name}" has been updated. Please check the latest event details.`,
+          type: 'EVENT_UPDATED'
+        }));
+
+        await Notification.insertMany(notifications);
+      } catch (notificationError) {
+        console.error('Event update notification error:', notificationError);
+      }
+    }
 
     return res.status(200).json({
       success: true,
@@ -396,9 +429,16 @@ const updateEvent = async (req, res) => {
 };
 
 
+
 // Admin deletes an existing event
 const deleteEvent = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event ID'
+      });
+    }
     const event = await Event.findById(req.params.id);
 
     if (!event) {
@@ -425,6 +465,12 @@ const deleteEvent = async (req, res) => {
 
 const addSeats = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event ID'
+      });
+    }
     const { seats } = req.body;
 
     if (!Number.isInteger(seats) || seats <= 0) {
@@ -460,8 +506,16 @@ const addSeats = async (req, res) => {
 };
 
 
+
 const bookTickets = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event ID'
+      });
+    }
+
     const { tickets } = req.body;
 
     if (!Number.isInteger(tickets) || tickets < 1) {
@@ -516,6 +570,18 @@ const bookTickets = async (req, res) => {
         totalAmount: event.ticketPrice * tickets
       });
 
+      // Create a notification after a successful booking.
+      try {
+        await Notification.create({
+          user: req.user.userId,
+          title: 'Booking Confirmed',
+          message: `Your booking for ${event.name} is confirmed. ${tickets} ticket(s) booked.`,
+          type: 'BOOKING_CONFIRMED'
+        });
+      } catch (notificationError) {
+        console.error('Booking notification error:', notificationError);
+      }
+
       return res.status(201).json({
         success: true,
         message: 'Tickets booked successfully',
@@ -532,11 +598,13 @@ const bookTickets = async (req, res) => {
     }
   } catch (error) {
     console.error('Booking error:', error);
+
     return res.status(500).json({
       success: false,
       message: 'Booking failed'
     });
   }
 };
+
 
 module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats,bookTickets };

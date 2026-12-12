@@ -1,5 +1,6 @@
 const Booking = require('../models/Booking');
 const Event = require('../models/Event');
+const Notification = require('../models/Notification');
 const mongoose = require('mongoose');
 
 const getMyBookings = async (req, res) => {
@@ -118,6 +119,18 @@ const cancelBooking = async (req, res) => {
       }
 
       cancelledBooking = updatedBooking;
+      // Create a notification within the cancellation transaction.
+await Notification.create(
+  [
+    {
+      user: req.user.userId,
+      title: 'Booking Cancelled',
+      message: `Your booking for ${event.name} has been cancelled.`,
+      type: 'BOOKING_CANCELLED'
+    }
+  ],
+  { session }
+);
     });
 
     return res.status(200).json({

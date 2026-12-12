@@ -8,6 +8,7 @@ const app = require('../../src/app');
 const User = require('../../src/models/User');
 const Event = require('../../src/models/Event');
 const Booking = require('../../src/models/Booking');
+const Notification = require('../../src/models/Notification');
 
 let userToken;
 let testUser;
@@ -44,6 +45,7 @@ beforeAll(async () => {
 afterEach(async () => {
   if (testUser) {
     await Booking.deleteMany({ user: testUser._id });
+    await Notification.deleteMany({ user: testUser._id });
   }
 
   await Event.deleteMany({ eventCode: /^TEST-BOOKING-/ });
@@ -52,6 +54,7 @@ afterEach(async () => {
 afterAll(async () => {
   if (testUser) {
     await Booking.deleteMany({ user: testUser._id });
+    await Notification.deleteMany({ user: testUser._id });
     await User.deleteOne({ email: 'bookingtest@gmail.com' });
   }
 
@@ -193,6 +196,27 @@ describe('POST /api/events/:id/book', () => {
     expect(rejectedBookings).toHaveLength(1);
     expect(updatedEvent.seatsAvailable).toBe(4);
   });
+  it('should create a notification after successful booking', async () => {
+  const event = await Event.create(createEvent());
+
+  const response = await request(app)
+    .post(`/api/events/${event._id}/book`)
+    .set('Authorization', `Bearer ${userToken}`)
+    .send({ tickets: 2 });
+
+  expect(response.status).toBe(201);
+
+  const notification = await Notification.findOne({
+    user: testUser._id,
+    type: 'BOOKING_CONFIRMED'
+  });
+
+  expect(notification).not.toBeNull();
+  expect(notification.title).toBe('Booking Confirmed');
+  expect(notification.message).toContain(event.name);
+  expect(notification.message).toContain('2 ticket(s)');
+  expect(notification.isRead).toBe(false);
+});
 
 });
 
@@ -295,6 +319,33 @@ describe('POST /api/bookings/:id/cancel', () => {
     const updatedBooking = await Booking.findById(booking._id);
     expect(updatedBooking.status).toBe('CANCELLED');
   });
+  it('should create a notification after successful cancellation', async () => {
+  const event = await Event.create(createEvent());
+
+  const booking = await Booking.create({
+    user: testUser._id,
+    event: event._id,
+    tickets: 2,
+    ticketPrice: 500,
+    totalAmount: 1000
+  });
+
+  const response = await request(app)
+    .post(`/api/bookings/${booking._id}/cancel`)
+    .set('Authorization', `Bearer ${userToken}`);
+
+  expect(response.status).toBe(200);
+
+  const notification = await Notification.findOne({
+    user: testUser._id,
+    type: 'BOOKING_CANCELLED'
+  });
+
+  expect(notification).not.toBeNull();
+  expect(notification.title).toBe('Booking Cancelled');
+  expect(notification.message).toContain(event.name);
+  expect(notification.isRead).toBe(false);
+});
 
   it('should reject cancellation without authentication', async () => {
     const response = await request(app)
