@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose');
 
 const notificationSchema = new mongoose.Schema(
@@ -20,7 +19,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['BOOKING_CONFIRMED', 'BOOKING_CANCELLED', 'EVENT_UPDATED'],
+      enum: ['BOOKING_CONFIRMED', 'BOOKING_CANCELLED', 'BOOKING_UPDATED','EVENT_UPDATED'],
       required: true
     },
     isRead: {

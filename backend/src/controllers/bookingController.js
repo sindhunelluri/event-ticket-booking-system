@@ -150,7 +150,144 @@ await Notification.create(
   }
 };
 
+const updateBooking = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid booking ID'
+    });
+  }
+
+  const { tickets } = req.body;
+
+  if (!Number.isInteger(tickets) || tickets < 1) {
+    return res.status(400).json({
+      success: false,
+      message: 'Ticket quantity must be a positive integer'
+    });
+  }
+
+  const session = await mongoose.startSession();
+
+  try {
+    let updatedBooking;
+
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(req.params.id).session(session);
+
+      if (!booking) {
+        throw createBookingError(404, 'Booking not found');
+      }
+
+      if (booking.user.toString() !== req.user.userId) {
+        throw createBookingError(
+          403,
+          'You are not allowed to edit this booking'
+        );
+      }
+
+      if (booking.status !== 'CONFIRMED') {
+        throw createBookingError(400, 'Only confirmed bookings can be edited');
+      }
+
+      const event = await Event.findById(booking.event).session(session);
+
+      if (!event) {
+        throw createBookingError(404, 'Event not found');
+      }
+
+      if (event.date <= new Date()) {
+        throw createBookingError(
+          400,
+          'Cannot edit booking after the event has started'
+        );
+      }
+
+      const difference = tickets - booking.tickets;
+
+      if (difference > 0) {
+        const seatUpdate = await Event.updateOne(
+          {
+            _id: event._id,
+            date: { $gt: new Date() },
+            seatsAvailable: { $gte: difference }
+          },
+          { $inc: { seatsAvailable: -difference } },
+          { session }
+        );
+
+        if (seatUpdate.modifiedCount !== 1) {
+          throw createBookingError(
+            400,
+            'Not enough seats available'
+          );
+        }
+      } else if (difference < 0) {
+        await Event.updateOne(
+          { _id: event._id },
+          { $inc: { seatsAvailable: Math.abs(difference) } },
+          { session }
+        );
+      }
+
+      updatedBooking = await Booking.findOneAndUpdate(
+        {
+          _id: booking._id,
+          user: req.user.userId,
+          status: 'CONFIRMED',
+          tickets: booking.tickets
+        },
+        {
+          $set: {
+            tickets,
+            totalAmount: tickets * booking.ticketPrice
+          }
+        },
+        {
+          session,
+          returnDocument: 'after'
+        }
+      );
+
+      if (!updatedBooking) {
+        throw createBookingError(
+          400,
+          'Booking could not be updated. Please try again'
+        );
+      }
+
+      await Notification.create(
+        [
+          {
+            user: req.user.userId,
+            title: 'Booking Updated',
+            message: `Your booking for ${event.name} has been updated to ${tickets} ticket(s).`,
+            type: 'BOOKING_UPDATED'
+          }
+        ],
+        { session }
+      );
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Booking updated successfully',
+      booking: updatedBooking
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : 'Unable to update booking'
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
 module.exports = {
   getMyBookings,
-  cancelBooking
+  cancelBooking,
+  updateBooking
 };

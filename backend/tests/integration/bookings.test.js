@@ -485,3 +485,202 @@ describe('POST /api/bookings/:id/cancel', () => {
     expect(response.status).toBe(404);
   });
 });
+
+
+describe('PUT /api/bookings/:id', () => {
+  it('should allow a user to increase their ticket quantity', async () => {
+    const event = await Event.create(createEvent({
+      seatsAvailable: 8
+    }));
+
+    const booking = await Booking.create({
+      user: testUser._id,
+      event: event._id,
+      tickets: 2,
+      ticketPrice: 500,
+      totalAmount: 1000
+    });
+
+    const response = await request(app)
+      .put(`/api/bookings/${booking._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 4 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.booking.tickets).toBe(4);
+    expect(response.body.booking.totalAmount).toBe(2000);
+
+    const updatedEvent = await Event.findById(event._id);
+    expect(updatedEvent.seatsAvailable).toBe(6);
+  });
+
+  it('should restore seats when ticket quantity is decreased', async () => {
+    const event = await Event.create(createEvent({
+      seatsAvailable: 6
+    }));
+
+    const booking = await Booking.create({
+      user: testUser._id,
+      event: event._id,
+      tickets: 4,
+      ticketPrice: 500,
+      totalAmount: 2000
+    });
+
+    const response = await request(app)
+      .put(`/api/bookings/${booking._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 2 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.booking.tickets).toBe(2);
+    expect(response.body.booking.totalAmount).toBe(1000);
+
+    const updatedEvent = await Event.findById(event._id);
+    expect(updatedEvent.seatsAvailable).toBe(8);
+  });
+
+  it('should reject zero, negative and decimal ticket quantities', async () => {
+    const event = await Event.create(createEvent({
+      seatsAvailable: 8
+    }));
+
+    const booking = await Booking.create({
+      user: testUser._id,
+      event: event._id,
+      tickets: 2,
+      ticketPrice: 500,
+      totalAmount: 1000
+    });
+
+    for (const tickets of [0, -1, 2.5]) {
+      const response = await request(app)
+        .put(`/api/bookings/${booking._id}`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ tickets });
+
+      expect(response.status).toBe(400);
+    }
+
+    const unchangedBooking = await Booking.findById(booking._id);
+    const unchangedEvent = await Event.findById(event._id);
+
+    expect(unchangedBooking.tickets).toBe(2);
+    expect(unchangedEvent.seatsAvailable).toBe(8);
+  });
+
+  it('should reject quantity increases when seats are insufficient', async () => {
+    const event = await Event.create(createEvent({
+      seatsAvailable: 2
+    }));
+
+    const booking = await Booking.create({
+      user: testUser._id,
+      event: event._id,
+      tickets: 2,
+      ticketPrice: 500,
+      totalAmount: 1000
+    });
+
+    const response = await request(app)
+      .put(`/api/bookings/${booking._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 5 });
+
+    expect(response.status).toBe(400);
+
+    const unchangedBooking = await Booking.findById(booking._id);
+    const unchangedEvent = await Event.findById(event._id);
+
+    expect(unchangedBooking.tickets).toBe(2);
+    expect(unchangedEvent.seatsAvailable).toBe(2);
+  });
+
+  it('should reject editing another user booking', async () => {
+    const event = await Event.create(createEvent());
+
+    const booking = await Booking.create({
+      user: new mongoose.Types.ObjectId(),
+      event: event._id,
+      tickets: 2,
+      ticketPrice: 500,
+      totalAmount: 1000
+    });
+
+    const response = await request(app)
+      .put(`/api/bookings/${booking._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 3 });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('should reject editing a cancelled booking', async () => {
+    const event = await Event.create(createEvent());
+
+    const booking = await Booking.create({
+      user: testUser._id,
+      event: event._id,
+      tickets: 2,
+      ticketPrice: 500,
+      totalAmount: 1000,
+      status: 'CANCELLED'
+    });
+
+    const response = await request(app)
+      .put(`/api/bookings/${booking._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 3 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('should reject editing a booking for a past event', async () => {
+    const event = await Event.create(createEvent({
+      date: new Date(Date.now() - 86400000)
+    }));
+
+    const booking = await Booking.create({
+      user: testUser._id,
+      event: event._id,
+      tickets: 2,
+      ticketPrice: 500,
+      totalAmount: 1000
+    });
+
+    const response = await request(app)
+      .put(`/api/bookings/${booking._id}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 3 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('should reject editing without authentication', async () => {
+    const response = await request(app)
+      .put(`/api/bookings/${new mongoose.Types.ObjectId()}`)
+      .send({ tickets: 3 });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('should reject an invalid booking ID', async () => {
+    const response = await request(app)
+      .put('/api/bookings/invalid-id')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 3 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('should return 404 when the booking does not exist', async () => {
+    const response = await request(app)
+      .put(`/api/bookings/${new mongoose.Types.ObjectId()}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 3 });
+
+    expect(response.status).toBe(404);
+  });
+});
+
