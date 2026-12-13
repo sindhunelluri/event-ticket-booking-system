@@ -34,10 +34,17 @@ function Login() {
     try {
       const data = await login(formData.email, formData.password);
 
-      if (data.user.role === 'ADMIN') {
-        navigate('/admin');
+      const redirectTo = location.state?.from;
+
+      if (redirectTo) {
+        navigate(
+          `${redirectTo.pathname}${redirectTo.search}${redirectTo.hash}`,
+          { replace: true }
+        );
+      } else if (data.user.role === 'ADMIN') {
+        navigate('/admin', { replace: true });
       } else {
-        navigate('/dashboard');
+        navigate('/dashboard', { replace: true });
       }
     } catch (err) {
       setError(err.message);
@@ -56,7 +63,9 @@ function Login() {
             <span className="auth-brand-icon">E</span>
             <span>
               <span className="auth-brand-event">Event</span>{' '}
-              <span className="auth-brand-name">Ticket Booking System</span>
+              <span className="auth-brand-name">
+                Ticket Booking System
+              </span>
             </span>
           </Link>
 
@@ -82,10 +91,12 @@ function Login() {
                 <strong>Discover</strong>
                 <span>New experiences</span>
               </div>
+
               <div>
                 <strong>Connect</strong>
                 <span>With your community</span>
               </div>
+
               <div>
                 <strong>Experience</strong>
                 <span>Unforgettable moments</span>
@@ -104,20 +115,28 @@ function Login() {
         {/* Right login panel */}
         <section className="auth-form-panel">
           <div className="auth-form-content">
+
             <Link to="/" className="auth-back-home">
-            <span>←</span> Back to Home
+              <span>←</span> Back to Home
             </Link>
+
             <Link to="/" className="auth-mobile-brand">
               <span className="auth-brand-icon">E</span>
               <span>
                 <span className="auth-brand-event">Event</span>{' '}
-                <span className="auth-brand-name">Ticket Booking System</span>
+                <span className="auth-brand-name">
+                  Ticket Booking System
+                </span>
               </span>
             </Link>
 
             <div className="auth-heading">
-              <span className="auth-welcome-label">WELCOME BACK</span>
+              <span className="auth-welcome-label">
+                WELCOME BACK
+              </span>
+
               <h2>Sign in to your account</h2>
+
               <p>
                 Good to see you again! Enter your details to continue.
               </p>
@@ -140,6 +159,7 @@ function Login() {
             <form className="auth-form" onSubmit={handleSubmit}>
               <div className="auth-field">
                 <label htmlFor="email">Email address</label>
+
                 <input
                   id="email"
                   name="email"
@@ -170,23 +190,25 @@ function Login() {
                   />
 
                   <button
-  type="button"
-  className="auth-password-toggle"
-  onClick={() => setShowPassword(!showPassword)}
-  aria-label={showPassword ? 'Hide password' : 'Show password'}
->
-  {showPassword ? (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" />
-      <path d="M9.9 5.2A11 11 0 0121 12s-3 6-9 6a9 9 0 01-4-.9M6.2 6.2C3.9 7.7 2 12 2 12s3 6 10 6" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  )}
-</button>
+                    type="button"
+                    className="auth-password-toggle"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={
+                      showPassword ? 'Hide password' : 'Show password'
+                    }
+                  >
+                    {showPassword ? (
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" />
+                        <path d="M9.9 5.2A11 11 0 0121 12s-3 6-9 6a9 9 0 01-4-.9M6.2 6.2C3.9 7.7 2 12 2 12s3 6 10 6" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -221,6 +243,7 @@ function Login() {
             <p className="auth-secure-note">
               <span>✦</span> Your account details are securely handled.
             </p>
+
           </div>
         </section>
       </div>

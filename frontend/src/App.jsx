@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes,useLocation  } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Profile from './pages/Profile';
 import LandingPage from './pages/LandingPage';
@@ -17,9 +17,11 @@ import './App.css';
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user } = useAuth();
+  const location = useLocation();
+
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location }}/>;
   }
 
   if (adminOnly && user.role !== 'ADMIN') {
