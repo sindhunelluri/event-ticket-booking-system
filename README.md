@@ -6,6 +6,8 @@
 
 A full-stack event booking platform with JWT authentication, role-based access, and an admin console.
 
+**Live app:** [event-booking-system-app.vercel.app](https://event-booking-system-app.vercel.app/)
+
 <p>
   <a href="https://event-booking-system-app.vercel.app/">
     <img src="https://img.shields.io/badge/Live%20Demo-5b4bff?style=for-the-badge" alt="Live Demo"/>
@@ -54,6 +56,14 @@ A full-stack event booking platform with JWT authentication, role-based access, 
 | **94** passing<br>across 7 suites | **2**<br>USER · ADMIN | **2**<br>Frontend · Backend | **MongoDB**<br>Mongoose · Transactions |
 
 </div>
+
+---
+## Try It
+
+Open the [live app](https://event-booking-system-app.vercel.app/) and register a new account, or use the demo account:
+
+- Email: `demo@gmail.com`
+- Password: `Demo@1234`
 
 ---
 
@@ -168,6 +178,7 @@ The Event Ticket Booking System allows users to discover upcoming events, book t
 
 | Area | Details |
 | --- | --- |
+| **Live demo**      | [event-booking-system-app.vercel.app](https://event-booking-system-app.vercel.app/) |
 | **REST API**       | Node.js and Express, organized into routes, controllers, and models |
 | **Authentication** | JWT authentication with role-based authorization                    |
 | **Database**       | MongoDB with Mongoose and seat availability management              |
@@ -525,10 +536,10 @@ npm run test:coverage
 
 The application is deployed through two separate Vercel projects.
 
-| Project      | Root directory  | Environment variables                                                  |
-| ------------ | --------------- | ---------------------------------------------------------------------- |
-| **Frontend** | `frontend`      | `VITE_API_BASE_URL=https://event-ticket-booking-system-api.vercel.app` |
-| **Backend**  | Repository root | `MONGO_URI`, `JWT_SECRET`                                              |
+| Project      | Root directory  | Live URL                                                             | Environment variables                                                  |
+| ------------ | --------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Frontend** | `frontend`      | [event-booking-system-app.vercel.app](https://event-booking-system-app.vercel.app/) | `VITE_API_BASE_URL=https://event-ticket-booking-system-api.vercel.app` |
+| **Backend**  | Repository root | [event-ticket-booking-system-api.vercel.app](https://event-ticket-booking-system-api.vercel.app/) | `MONGO_URI`, `JWT_SECRET`                                              |                                             |
 
 > [!TIP]
 > After changing environment variables, redeploy the corresponding Vercel project so the changes take effect.
