@@ -548,6 +548,35 @@ The current version does not include payment processing or QR-code ticket verifi
 
 ---
 
+## My AI Usage
+
+### AI Tools Used
+- ChatGPT (OpenAI)
+- Claude (Anthropic)
+
+### How I Used AI
+
+**ChatGPT – Backend Development and Testing**
+- Understanding assessment requirements and planning backend tasks.
+- Implementing and understanding REST APIs, authentication, JWT, and role-based authorization.
+- Debugging backend errors and reviewing API logic.
+- Reviewing integration tests and identifying missing test scenarios.
+- Understanding Jest, Supertest, and code coverage results.
+
+**Claude – Frontend Development**
+- Developing React components and application pages.
+- Improving page layouts, styling, and responsive design.
+- Refining the user interface and user experience.
+- Debugging frontend issues and improving existing components.
+
+### My Reflection
+
+AI tools helped me understand concepts, investigate errors, and complete development tasks more efficiently. ChatGPT supported my backend development and testing, while Claude assisted with frontend development and UI improvements.
+
+I reviewed and adapted AI-generated suggestions to match my project requirements. I also ran the application and tests to verify the implementation rather than relying blindly on generated code.
+
+This experience taught me that AI is a useful development assistant, but understanding the code, making decisions, and validating the final result remain the developer's responsibility.
+
 ## Author
 
 <div align="center">
