@@ -1,4 +1,6 @@
-require('dotenv').config();
+require('dotenv').config({
+  path: require('path').resolve(__dirname, '../../../.env')
+});
 jest.setTimeout(30000);
 const request = require('supertest');
 const jwt = require('jsonwebtoken');

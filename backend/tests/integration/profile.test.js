@@ -1,5 +1,7 @@
+require('dotenv').config({
+  path: require('path').resolve(__dirname, '../../../.env')
+});
 
-require('dotenv').config();
 jest.setTimeout(30000);
 
 const request = require('supertest');
